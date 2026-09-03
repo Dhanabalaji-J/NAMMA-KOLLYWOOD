@@ -168,7 +168,7 @@ export default function Home() {
             <h1>Namma Kollywood</h1>
 
             <span>
-              Discover Tamil cinema from 1990 onwards
+              Discover Tamil cinema from 2010 onwards
             </span>
           </div>
 

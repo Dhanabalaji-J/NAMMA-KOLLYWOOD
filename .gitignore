@@ -1,10 +1,27 @@
+# Dependencies
 node_modules/
+
+# Build
 dist/
-.vite/
+build/
+
+# Environment / secrets
 .env
 .env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
 .DS_Store
-npm-debug.log*
+
+# Logs
 *.log
-coverage/
-.cache/
+
+# Local generated backup files
+*.backup.js
+
+# Python-generated missing lists
+missing-posters-*.txt

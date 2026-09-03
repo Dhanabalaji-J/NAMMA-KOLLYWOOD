@@ -1,351 +1,201 @@
-import json
 import os
 import re
-import sys
 import time
-import shutil
 from pathlib import Path
-from difflib import SequenceMatcher
 
-try:
-    import requests
-except ImportError:
-    print("ERROR: requests is not installed.")
-    print("Run: pip install requests")
-    sys.exit(1)
+import requests
 
 
-# =========================================================
+# ============================================================
 # SETTINGS
-# =========================================================
+# ============================================================
 
-YEAR = 2010
+YEAR = 2025
 
 ROOT = Path(__file__).resolve().parent
 
 DATASET_PATH = ROOT / "src" / "data" / f"movies{YEAR}.js"
-
 BACKUP_PATH = ROOT / "src" / "data" / f"movies{YEAR}.backup.js"
 
 OUTPUT_DIR = ROOT / "public" / "assets" / "images" / "movies"
-
 MISSING_FILE = ROOT / f"missing-posters-{YEAR}.txt"
 
-TMDB_SEARCH_URL = "https://api.themoviedb.org/3/search/movie"
-TMDB_DETAILS_URL = "https://api.themoviedb.org/3/movie"
-TMDB_RELEASE_DATES_URL = "https://api.themoviedb.org/3/movie"
-TMDB_IMAGE_URL = "https://image.tmdb.org/t/p/w500"
+TOKEN = os.getenv("TMDB_TOKEN")
+
+if not TOKEN:
+    print("ERROR: TMDB_TOKEN is not set.")
+    print('Run: export TMDB_TOKEN="YOUR_TOKEN"')
+    raise SystemExit(1)
+
+if not DATASET_PATH.exists():
+    print(f"ERROR: Dataset not found: {DATASET_PATH}")
+    raise SystemExit(1)
 
 
-# =========================================================
-# HELPERS
-# =========================================================
+# ============================================================
+# TMDB SETUP
+# ============================================================
 
-def normalize_title(title):
-    title = str(title).lower()
-    title = title.replace("&", "and")
-    title = re.sub(r"[^a-z0-9]+", " ", title)
-    return " ".join(title.split())
+HEADERS = {
+    "Authorization": f"Bearer {TOKEN}",
+    "accept": "application/json",
+}
 
+session = requests.Session()
+session.headers.update(HEADERS)
 
-def slugify(title):
-    title = str(title).lower().strip()
-    title = re.sub(r"[^a-z0-9]+", "-", title)
-    return title.strip("-")
+TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w500"
 
 
-# =========================================================
-# LOAD DATASET
-# =========================================================
+# ============================================================
+# REQUEST HELPER
+# ============================================================
 
-def load_movies():
-    if not DATASET_PATH.exists():
-        raise FileNotFoundError(
-            f"Dataset not found:\n{DATASET_PATH}"
-        )
-
-    text = DATASET_PATH.read_text(encoding="utf-8")
-
-    start = text.find("[")
-    end = text.rfind("]")
-
-    if start == -1 or end == -1 or end <= start:
-        raise ValueError(
-            f"Could not find movie array in {DATASET_PATH.name}"
-        )
-
-    array_text = text[start:end + 1]
-
-    try:
-        return json.loads(array_text)
-    except json.JSONDecodeError:
-        pass
-
-    # Handle common JavaScript-object formatting.
-    cleaned = array_text
-
-    cleaned = re.sub(
-        r"//.*?$",
-        "",
-        cleaned,
-        flags=re.MULTILINE
-    )
-
-    cleaned = re.sub(
-        r"/\*.*?\*/",
-        "",
-        cleaned,
-        flags=re.DOTALL
-    )
-
-    cleaned = re.sub(
-        r'([{,]\s*)([A-Za-z_$][A-Za-z0-9_$]*)\s*:',
-        r'\1"\2":',
-        cleaned
-    )
-
-    cleaned = re.sub(
-        r"'([^'\\]*(?:\\.[^'\\]*)*)'",
-        lambda m: '"' + m.group(1).replace('"', '\\"') + '"',
-        cleaned
-    )
-
-    cleaned = re.sub(
-        r",\s*([}\]])",
-        r"\1",
-        cleaned
-    )
-
-    try:
-        return json.loads(cleaned)
-    except json.JSONDecodeError as exc:
-        raise ValueError(
-            f"Could not parse {DATASET_PATH.name}.\n"
-            "Make sure it contains a normal JavaScript array of movie objects."
-        ) from exc
-
-
-# =========================================================
-# TMDB REQUEST
-# =========================================================
-
-def tmdb_get(session, token, url, params=None):
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/json",
-    }
-
-    last_error = None
-
-    for attempt in range(1, 4):
+def tmdb_get(url, params=None):
+    for attempt in range(1, 6):
         try:
             response = session.get(
                 url,
-                headers=headers,
-                params=params or {},
+                params=params,
                 timeout=30,
             )
 
-            if response.status_code == 401:
-                raise RuntimeError(
-                    "TMDB returned 401. Your TMDB Read Access Token is invalid."
-                )
-
             if response.status_code == 429:
-                retry_after = response.headers.get("Retry-After")
-                wait = float(retry_after) if retry_after else 5.0
-                print(f"    -> TMDB rate limit. Waiting {wait:.1f}s...")
-                time.sleep(min(wait, 20.0))
+                wait_time = 5 * attempt
+                print(f"Rate limited. Waiting {wait_time}s...")
+                time.sleep(wait_time)
                 continue
 
             response.raise_for_status()
             return response.json()
 
-        except requests.RequestException as exc:
-            last_error = exc
+        except requests.RequestException as error:
+            print(
+                f"Connection error "
+                f"(attempt {attempt}/5): {error}"
+            )
 
-            if attempt < 3:
-                wait = attempt * 3
-                print(
-                    f"    -> Connection error. Retry {attempt}/2 "
-                    f"after {wait}s..."
-                )
-                time.sleep(wait)
+            if attempt == 5:
+                return None
 
-    raise last_error
+            time.sleep(3 * attempt)
+
+    return None
 
 
-# =========================================================
-# SEARCH TMDB
-# =========================================================
+# ============================================================
+# MOVIE NAME PARSER
+# ============================================================
 
-def search_movie(session, token, title, year):
-    queries = [
-        (title, year),
-        (title, None),
-    ]
+def extract_movie_names(text):
+    pattern = r"name:\s*['\"](.*?)['\"]"
+    return re.findall(pattern, text)
 
-    cleaned_title = re.sub(
-        r"\([^)]*\)|\[[^]]*\]",
-        "",
-        title
-    ).strip()
 
-    if normalize_title(cleaned_title) != normalize_title(title):
-        queries.append((cleaned_title, year))
+# ============================================================
+# JS STRING ESCAPING
+# ============================================================
 
-    all_results = {}
+def js_string(value):
+    if value is None:
+        value = ""
 
-    for query, query_year in queries:
-        params = {
-            "query": query,
-            "language": "en-US",
-            "include_adult": "false",
-            "page": 1,
-        }
+    value = str(value)
 
-        if query_year:
-            params["year"] = query_year
+    value = value.replace("\\", "\\\\")
+    value = value.replace("'", "\\'")
+    value = value.replace("\r", "")
+    value = value.replace("\n", " ")
 
-        data = tmdb_get(
-            session,
-            token,
-            TMDB_SEARCH_URL,
-            params
-        )
+    return f"'{value}'"
 
-        for result in data.get("results", []):
-            movie_id = result.get("id")
-            if movie_id:
-                all_results[movie_id] = result
 
-        if all_results:
-            time.sleep(0.5)
+# ============================================================
+# SEARCH MOVIE
+# ============================================================
 
-    if not all_results:
+def search_movie(movie_name, movie_year):
+    url = "https://api.themoviedb.org/3/search/movie"
+
+    params = {
+        "query": movie_name,
+        "language": "en-US",
+        "include_adult": "false",
+        "page": 1,
+    }
+
+    data = tmdb_get(url, params)
+
+    if not data:
         return None
 
-    candidates = [
+    results = data.get("results", [])
+
+    if not results:
+        return None
+
+    # Prefer Tamil results
+    tamil_results = [
         movie
-        for movie in all_results.values()
-        if movie.get("poster_path")
+        for movie in results
+        if movie.get("original_language") == "ta"
     ]
 
-    if not candidates:
-        return None
+    if tamil_results:
+        return tamil_results[0]
 
-    target = normalize_title(title)
-
-    def score(movie):
-        tmdb_title = normalize_title(movie.get("title", ""))
-        original_title = normalize_title(
-            movie.get("original_title", "")
-        )
-
-        similarity = max(
-            SequenceMatcher(None, target, tmdb_title).ratio(),
-            SequenceMatcher(None, target, original_title).ratio()
-        )
-
-        release_date = movie.get("release_date", "")
-        release_year = None
-
-        if release_date:
-            try:
-                release_year = int(release_date[:4])
-            except ValueError:
-                pass
-
-        year_score = 0
-        if release_year == year:
-            year_score = 1.0
-        elif release_year and abs(release_year - year) == 1:
-            year_score = 0.5
-
-        # Strong preference for Tamil originals.
-        language_score = 1.0 if movie.get("original_language") == "ta" else 0
-
-        poster_score = 0.2 if movie.get("poster_path") else 0
-
-        return (
-            similarity * 0.55
-            + year_score * 0.25
-            + language_score * 0.15
-            + poster_score * 0.05
-        )
-
-    candidates.sort(key=score, reverse=True)
-
-    best = candidates[0]
-
-    # Don't accept obviously unrelated results.
-    if score(best) < 0.50:
-        return None
-
-    return best
+    return results[0]
 
 
-# =========================================================
-# GET FULL TMDB DETAILS
-# =========================================================
+# ============================================================
+# GET MOVIE DETAILS
+# ============================================================
 
-def get_movie_details(session, token, movie_id):
-    url = f"{TMDB_DETAILS_URL}/{movie_id}"
+def get_movie_details(movie_id):
+    url = f"https://api.themoviedb.org/3/movie/{movie_id}"
 
-    return tmdb_get(
-        session,
-        token,
-        url,
-        {
-            "language": "en-US"
-        }
+    params = {
+        "language": "en-US",
+    }
+
+    return tmdb_get(url, params)
+
+
+# ============================================================
+# GET CERTIFICATE
+# ============================================================
+
+def get_certificate(movie_id):
+    url = (
+        f"https://api.themoviedb.org/3/movie/"
+        f"{movie_id}/release_dates"
     )
 
+    data = tmdb_get(url)
 
-# =========================================================
-# GET CERTIFICATE
-# =========================================================
-
-def get_certificate(session, token, movie_id):
-    url = f"{TMDB_RELEASE_DATES_URL}/{movie_id}/release_dates"
-
-    try:
-        data = tmdb_get(
-            session,
-            token,
-            url
-        )
-    except Exception:
+    if not data:
         return ""
-
-    # Prefer Indian certification when available, then fall back
-    # to other countries because older Tamil films may not have
-    # an India certification recorded by TMDB.
-    country_priority = ["IN", "US", "GB"]
 
     releases = data.get("results", [])
 
-    for country in country_priority:
-        for entry in releases:
-            if entry.get("iso_3166_1") != country:
+    preferred_countries = ["IN", "US", "GB"]
+
+    # First try preferred countries
+    for country in preferred_countries:
+        for release in releases:
+            if release.get("iso_3166_1") != country:
                 continue
 
-            dates = entry.get("release_dates", [])
-
-            for release in dates:
-                certification = str(
-                    release.get("certification", "")
-                ).strip()
+            for date in release.get("release_dates", []):
+                certification = date.get("certification", "").strip()
 
                 if certification:
                     return certification
 
-    # Final fallback: any non-empty certification.
-    for entry in releases:
-        for release in entry.get("release_dates", []):
-            certification = str(
-                release.get("certification", "")
-            ).strip()
+    # Otherwise use any available certificate
+    for release in releases:
+        for date in release.get("release_dates", []):
+            certification = date.get("certification", "").strip()
 
             if certification:
                 return certification
@@ -353,384 +203,300 @@ def get_certificate(session, token, movie_id):
     return ""
 
 
-# =========================================================
+# ============================================================
 # DOWNLOAD POSTER
-# =========================================================
+# ============================================================
 
-def download_poster(session, poster_path, destination):
-    url = TMDB_IMAGE_URL + poster_path
+def download_poster(movie, movie_name):
+    poster_path = movie.get("poster_path")
 
-    last_error = None
+    if not poster_path:
+        return ""
 
-    for attempt in range(1, 4):
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    filename = re.sub(
+        r"[^A-Za-z0-9._-]+",
+        "_",
+        movie_name.strip(),
+    )
+
+    filename = filename.strip("_")
+
+    if not filename:
+        filename = f"movie_{movie.get('id')}"
+
+    filename = f"{filename}.jpg"
+
+    output_path = OUTPUT_DIR / filename
+
+    if output_path.exists():
+        print(f"Poster already exists: {filename}")
+        return filename
+
+    url = TMDB_IMAGE_BASE + poster_path
+
+    for attempt in range(1, 6):
         try:
-            response = session.get(
+            response = requests.get(
                 url,
                 timeout=30,
             )
 
             response.raise_for_status()
 
-            content_type = response.headers.get(
-                "Content-Type",
-                ""
+            with open(output_path, "wb") as file:
+                file.write(response.content)
+
+            print(f"Poster downloaded: {filename}")
+
+            return filename
+
+        except requests.RequestException as error:
+            print(
+                f"Poster download error "
+                f"(attempt {attempt}/5): {error}"
             )
 
-            if not content_type.startswith("image/"):
-                raise RuntimeError(
-                    "TMDB did not return an image."
-                )
+            if attempt < 5:
+                time.sleep(2 * attempt)
 
-            destination.write_bytes(response.content)
-            return
-
-        except requests.RequestException as exc:
-            last_error = exc
-
-            if attempt < 3:
-                time.sleep(attempt * 2)
-
-    raise last_error
+    return ""
 
 
-# =========================================================
-# UPDATE MOVIE OBJECT
-# =========================================================
+# ============================================================
+# MAIN
+# ============================================================
 
-def update_movie(movie, tmdb_movie):
-    release_date = tmdb_movie.get("release_date", "")
+print("=" * 60)
+print(f"NAMMA-KOLLYWOOD — {YEAR} METADATA DOWNLOADER")
+print("=" * 60)
 
-    if release_date:
-        try:
-            release_year = int(release_date[:4])
-            movie["year"] = release_year
-        except ValueError:
-            pass
+print(f"\nDataset: {DATASET_PATH}")
+print(f"Posters: {OUTPUT_DIR}")
 
-    movie["rating"] = round(
-        float(tmdb_movie.get("vote_average", 0) or 0),
-        1
+# Read existing dataset
+text = DATASET_PATH.read_text(encoding="utf-8")
+
+movie_names = extract_movie_names(text)
+
+if not movie_names:
+    print("ERROR: No movie names found in dataset.")
+    raise SystemExit(1)
+
+print(f"\nFound {len(movie_names)} movies.")
+
+# Backup
+BACKUP_PATH.write_text(text, encoding="utf-8")
+
+print(f"Backup created: {BACKUP_PATH}")
+
+updated_movies = []
+
+missing_movies = []
+
+for index, movie_name in enumerate(movie_names, start=1):
+
+    print()
+    print("-" * 60)
+    print(f"[{index}/{len(movie_names)}] {movie_name}")
+    search_result = search_movie(movie_name, YEAR)
+
+
+    if not search_result:
+        print("TMDB movie not found.")
+
+        missing_movies.append(movie_name)
+
+        updated_movies.append({
+            "name": movie_name,
+            "year": YEAR,
+            "category": ["All Movies", str(YEAR)],
+            "genre": [],
+            "language": "Tamil",
+            "rating": "",
+            "runtime": "",
+            "certificate": "",
+            "description": "",
+            "imgUrl": "",
+        })
+
+        continue
+
+    movie_id = search_result.get("id")
+
+    print(f"TMDB ID: {movie_id}")
+
+    details = get_movie_details(movie_id)
+
+    if not details:
+        print("Could not get movie details.")
+
+        missing_movies.append(movie_name)
+
+        updated_movies.append({
+            "name": movie_name,
+            "year": YEAR,
+            "category": ["All Movies", str(YEAR)],
+            "genre": [],
+            "language": "Tamil",
+            "rating": "",
+            "runtime": "",
+            "certificate": "",
+            "description": "",
+            "imgUrl": "",
+        })
+
+        continue
+
+    # --------------------------------------------------------
+    # Metadata
+    # --------------------------------------------------------
+
+    genres = [
+        genre.get("name")
+        for genre in details.get("genres", [])
+        if genre.get("name")
+    ]
+
+    language = details.get(
+        "original_language",
+        "ta",
     )
 
-    # TMDB runtime is returned in minutes.
-    runtime = tmdb_movie.get("runtime")
+    rating = details.get("vote_average", "")
 
-    if runtime is not None:
-        try:
-            movie["runtime"] = int(runtime)
-        except (TypeError, ValueError):
-            movie["runtime"] = 0
+    if rating:
+        rating = round(float(rating), 1)
 
-    # Certificate is filled separately from TMDB release_dates.
-    # Keep the existing value if TMDB has no certification.
-    if not movie.get("certificate"):
-        movie["certificate"] = ""
+    runtime = details.get("runtime", "")
 
-    certificate = str(
-        tmdb_movie.get("certificate", "")
-    ).strip()
-
-    if certificate:
-        movie["certificate"] = certificate
-
-    overview = (
-        tmdb_movie.get("overview")
-        or movie.get("description")
+    description = (
+        details.get("overview")
+        or search_result.get("overview")
         or ""
     )
 
-    movie["description"] = overview
+    certificate = get_certificate(movie_id)
 
-    original_language = tmdb_movie.get(
-        "original_language"
+    # --------------------------------------------------------
+    # Poster
+    # --------------------------------------------------------
+
+    img_url = download_poster(
+        search_result,
+        movie_name,
     )
 
-    if original_language == "ta":
-        movie["language"] = "Tamil"
+    # --------------------------------------------------------
+    # Save movie
+    # --------------------------------------------------------
 
-    genres = tmdb_movie.get("genres", [])
-
-    if genres:
-        movie["genre"] = ", ".join(
-            genre["name"]
-            for genre in genres
-            if genre.get("name")
-        )
-
-    poster_path = tmdb_movie.get("poster_path")
-
-    if poster_path:
-        movie["imgUrl"] = (
-            f"{slugify(movie['name'])}.jpg"
-        )
-
-    # Preserve / ensure the year category.
-    categories = movie.get("category", [])
-
-    if not isinstance(categories, list):
-        categories = []
-
-    if "All Movies" not in categories:
-        categories.insert(0, "All Movies")
-
-    year_category = str(movie.get("year", YEAR))
-
-    if year_category not in categories:
-        categories.append(year_category)
-
-    movie["category"] = categories
-
-    return movie
-
-
-# =========================================================
-# SAVE DATASET
-# =========================================================
-
-def save_movies(movies):
-    content = (
-        "// Auto-updated from TMDB\n"
-        f"// Tamil movies - {YEAR}\n\n"
-        "const movies = "
-        + json.dumps(
-            movies,
-            ensure_ascii=False,
-            indent=2
-        )
-        + ";\n\n"
-        "export default movies;\n"
-    )
-
-    DATASET_PATH.write_text(
-        content,
-        encoding="utf-8"
-    )
-
-
-# =========================================================
-# MAIN
-# =========================================================
-
-def main():
-    print()
-    print("=" * 70)
-    print("     NAMMA KOLLYWOOD - TMDB MOVIE DATA + POSTER DOWNLOADER")
-    print("=" * 70)
-    print()
-
-    token = os.getenv("TMDB_TOKEN")
-
-    if not token:
-        print("ERROR: TMDB_TOKEN is not set.")
-        print()
-        print("PowerShell:")
-        print('$env:TMDB_TOKEN="YOUR_TOKEN_HERE"')
-        sys.exit(1)
-
-    try:
-        movies = load_movies()
-    except Exception as exc:
-        print(f"ERROR: {exc}")
-        sys.exit(1)
-
-    OUTPUT_DIR.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    # Make one backup before modifying the dataset.
-    shutil.copy2(
-        DATASET_PATH,
-        BACKUP_PATH
-    )
-
-    session = requests.Session()
-
-    session.headers.update({
-        "User-Agent": "Namma-Kollywood-TMDB-Updater/1.0",
-        "Connection": "keep-alive",
+    updated_movies.append({
+        "name": movie_name,
+        "year": YEAR,
+        "category": ["All Movies", str(YEAR)],
+        "genre": genres,
+        "language": "Tamil",
+        "rating": rating,
+        "runtime": runtime,
+        "certificate": certificate,
+        "description": description,
+        "imgUrl": img_url,
     })
 
-    downloaded = 0
-    skipped = 0
-    updated = 0
-    missing = []
+    time.sleep(1)
 
-    print(f"Year       : {YEAR}")
-    print(f"Dataset    : {DATASET_PATH}")
-    print(f"Backup     : {BACKUP_PATH}")
-    print(f"Poster dir : {OUTPUT_DIR}")
-    print(f"Movies     : {len(movies)}")
-    print()
 
-    for index, movie in enumerate(movies, start=1):
-        title = str(movie.get("name", "")).strip()
+# ============================================================
+# WRITE JAVASCRIPT DATASET
+# ============================================================
 
-        if not title:
-            continue
+with open(DATASET_PATH, "w", encoding="utf-8") as file:
 
-        try:
-            movie_year = int(movie.get("year", YEAR))
-        except (TypeError, ValueError):
-            movie_year = YEAR
+    file.write("const movies2011 = [\n")
 
-        filename = slugify(title) + ".jpg"
-        destination = OUTPUT_DIR / filename
+    for movie in updated_movies:
 
-        print(f"[{index}/{len(movies)}] {title}")
+        file.write("  {\n")
 
-        try:
-            tmdb_movie = search_movie(
-                session,
-                token,
-                title,
-                movie_year
-            )
-
-            if not tmdb_movie:
-                print("    -> no confident TMDB match")
-                missing.append(title)
-                continue
-
-            tmdb_title = tmdb_movie.get(
-                "title",
-                "Unknown"
-            )
-
-            release_date = tmdb_movie.get(
-                "release_date",
-                ""
-            )
-
-            language = tmdb_movie.get(
-                "original_language",
-                ""
-            )
-
-            print(f"    -> TMDB: {tmdb_title}")
-
-            if release_date:
-                print(f"    -> Release: {release_date}")
-
-            print(f"    -> Language: {language}")
-
-            details = get_movie_details(
-                session,
-                token,
-                tmdb_movie["id"]
-            )
-
-            certificate = get_certificate(
-                session,
-                token,
-                tmdb_movie["id"]
-            )
-
-            if certificate:
-                details["certificate"] = certificate
-
-            # Only use the details if it is still a 2010 movie.
-            details_release = details.get(
-                "release_date",
-                ""
-            )
-
-            if details_release:
-                try:
-                    details_year = int(
-                        details_release[:4]
-                    )
-                except ValueError:
-                    details_year = movie_year
-            else:
-                details_year = movie_year
-
-            if details_year != YEAR:
-                print(
-                    f"    -> skipped: matched film is "
-                    f"{details_year}, not {YEAR}"
-                )
-                missing.append(title)
-                continue
-
-            # Update rating, description, genre, language, imgUrl, category.
-            update_movie(movie, details)
-            updated += 1
-
-            rating = movie.get("rating", 0)
-            runtime = movie.get("runtime", 0)
-            description = movie.get("description", "")
-
-            certificate = movie.get("certificate", "")
-
-            print(f"    -> Rating: {rating}")
-            print(f"    -> Runtime: {runtime} min")
-            print(
-                f"    -> Certificate: "
-                f"{certificate if certificate else 'not available'}"
-            )
-            print(
-                f"    -> Description: "
-                f"{'yes' if description else 'no'}"
-            )
-
-            poster_path = details.get("poster_path")
-
-            if poster_path:
-                if destination.exists():
-                    print("    -> poster already exists")
-                    skipped += 1
-                else:
-                    download_poster(
-                        session,
-                        poster_path,
-                        destination
-                    )
-
-                    print(
-                        f"    -> poster downloaded: {filename}"
-                    )
-
-                    downloaded += 1
-            else:
-                print("    -> no poster available")
-                missing.append(title)
-
-            time.sleep(1.0)
-
-        except Exception as exc:
-            print(f"    -> ERROR: {exc}")
-            missing.append(title)
-
-    # Save all successful metadata changes.
-    save_movies(movies)
-
-    if missing:
-        # Remove duplicate missing titles while preserving order.
-        unique_missing = list(dict.fromkeys(missing))
-
-        MISSING_FILE.write_text(
-            "\n".join(unique_missing),
-            encoding="utf-8"
+        file.write(
+            f"    name: {js_string(movie['name'])},\n"
         )
 
-    print()
-    print("=" * 70)
-    print("                              DONE")
-    print("=" * 70)
-    print(f"Total movies : {len(movies)}")
-    print(f"Updated data : {updated}")
-    print(f"Downloaded   : {downloaded}")
-    print(f"Skipped      : {skipped}")
-    print(f"Missing      : {len(set(missing))}")
-    print()
-    print(f"Backup saved : {BACKUP_PATH}")
+        file.write(
+            f"    year: {movie['year']},\n"
+        )
 
-    if missing:
-        print(f"Missing list : {MISSING_FILE}")
+        file.write(
+           f"    category: ['All Movies', '{YEAR}'],\n"
+        )
 
-    print()
+        genres = movie["genre"]
+
+        genre_text = ", ".join(
+            js_string(genre)
+            for genre in genres
+        )
+
+        file.write(
+            f"    genre: [{genre_text}],\n"
+        )
+
+        file.write(
+            f"    language: {js_string(movie['language'])},\n"
+        )
+
+        file.write(
+            f"    rating: {repr(movie['rating'])},\n"
+        )
+
+        file.write(
+            f"    runtime: {repr(movie['runtime'])},\n"
+        )
+
+        file.write(
+            f"    certificate: {js_string(movie['certificate'])},\n"
+        )
+
+        file.write(
+            f"    description: {js_string(movie['description'])},\n"
+        )
+
+        file.write(
+            f"    imgUrl: {js_string(movie['imgUrl'])},\n"
+        )
+
+        file.write("  },\n")
+
+    file.write("];\n\n")
+    file.write("export default movies2011;\n")
 
 
-if __name__ == "__main__":
-    main()
+# ============================================================
+# MISSING MOVIES
+# ============================================================
+
+with open(MISSING_FILE, "w", encoding="utf-8") as file:
+    for movie_name in missing_movies:
+        file.write(movie_name + "\n")
+
+
+# ============================================================
+# SUMMARY
+# ============================================================
+
+print()
+print("=" * 60)
+print("DONE")
+print("=" * 60)
+
+print(f"Movies processed : {len(movie_names)}")
+print(f"Movies updated   : {len(updated_movies)}")
+print(f"Not found        : {len(missing_movies)}")
+print(f"Dataset          : {DATASET_PATH}")
+print(f"Backup           : {BACKUP_PATH}")
+print(f"Missing list     : {MISSING_FILE}")
+print(f"Posters folder   : {OUTPUT_DIR}")
+
+print("\n2011 metadata update complete.")

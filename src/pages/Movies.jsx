@@ -4,6 +4,14 @@ import HomeDownside from '../components/HomeDownside';
 import MovieDetailsModal from '../components/MovieDetailsModal';
 import { getAllMovies } from '../services/movieService';
 
+function getGenreText(movie) {
+  if (Array.isArray(movie.genre)) {
+    return movie.genre.join(', ');
+  }
+
+  return movie.genre || '';
+}
+
 
 // =====================================================
 // MOVIES PAGE
@@ -45,11 +53,13 @@ export default function Movies() {
 
       if (!movie.genre) return;
 
-      movie.genre
-        .split(',')
-        .forEach(genre => {
-          genres.add(genre.trim());
-        });
+      getGenreText(movie)
+  .split(',')
+  .forEach(genre => {
+    if (genre.trim()) {
+      genres.add(genre.trim());
+    }
+  });
 
     });
 
@@ -119,9 +129,9 @@ export default function Movies() {
           ?.toLowerCase()
           .includes(query) ||
 
-        movie.genre
-          ?.toLowerCase()
-          .includes(query) ||
+        getGenreText(movie)
+  .toLowerCase()
+  .includes(query)  ||
 
         movie.description
           ?.toLowerCase()
@@ -142,11 +152,11 @@ export default function Movies() {
     if (selectedGenre) {
 
       movies = movies.filter(movie =>
-        movie.genre
-          ?.toLowerCase()
-          .includes(
-            selectedGenre.toLowerCase()
-          )
+        getGenreText(movie)
+  .toLowerCase()
+  .includes(
+    selectedGenre.toLowerCase()
+  )
       );
 
     }
@@ -207,14 +217,14 @@ export default function Movies() {
   const renderCard = movie => (
   <div
     className="movie-card"
-    key={movie.name}
+   key={`${movie.name}-${movie.year}`}
     onClick={() => setSelectedMovie(movie)}
   >
     <div className="movie-poster">
       <img
-        src={`/${movie.imgUrl}`}
-        alt={movie.name}
-      />
+  src={`/assets/images/movies/${movie.imgUrl}`}
+  alt={movie.name}
+/>
     </div>
 
     <div className="movie-info">
@@ -486,9 +496,9 @@ export default function Movies() {
                       >
 
                         <img
-                          src={`/${movie.imgUrl}`}
-                          alt={movie.name}
-                        />
+  src={`/assets/images/movies/${movie.imgUrl}`}
+  alt={movie.name}
+/>
 
 
                         <div className="movie-info">
