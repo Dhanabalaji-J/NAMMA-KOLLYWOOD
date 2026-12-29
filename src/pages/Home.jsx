@@ -5,6 +5,7 @@ import Header from '../components/Header';
 import HomeSide from '../components/HomeSide';
 import HomeDownside from '../components/HomeDownside';
 import MovieDetailsModal from '../components/MovieDetailsModal';
+import MoviePoster from '../components/MoviePoster';
 
 import {
   getAllMovies,
@@ -452,10 +453,7 @@ export default function Home() {
                     onClick={() => setSelectedMovie(movie)}
                   >
 
-                    <img
-                      src={`/${movie.imgUrl}`}
-                      alt={movie.name}
-                    />
+                    <MoviePoster movie={movie} />
 
                     <div className="movie-info">
 
@@ -531,10 +529,7 @@ export default function Home() {
                   onClick={() => setSelectedMovie(movie)}
                 >
 
-                  <img
-                    src={`/${movie.imgUrl}`}
-                    alt={movie.name}
-                  />
+                  <MoviePoster movie={movie} />
 
                   <div className="featured-card-info">
 
@@ -584,7 +579,7 @@ export default function Home() {
                 {tamilMovies.filter(movie => watchlist.includes(movie.name)).map(movie => (
                   <article className="watchlist-card" key={movie.name}>
                     <button type="button" className="watchlist-poster" onClick={() => setSelectedMovie(movie)} aria-label={`View ${movie.name} details`}>
-                      <img src={`/${movie.imgUrl}`} alt={movie.name} />
+                      <MoviePoster movie={movie} />
                     </button>
                     <div className="watchlist-card-info">
                       <button type="button" className="watchlist-movie-title" onClick={() => setSelectedMovie(movie)}>{movie.name}</button>
