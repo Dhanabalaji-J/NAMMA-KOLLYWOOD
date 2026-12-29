@@ -2277,7 +2277,7 @@ const movies2011 = [
     runtime: 4,
     certificate: 'U',
     description: 'A girl standing alone in the beach remembers moments with her ex at the same place .Yet even in solitude she finds peace',
-    imgUrl: 'KADAL.jpg',
+    imgUrl: 'Kadal.jpg',
   },
   {
     name: 'Ree',
