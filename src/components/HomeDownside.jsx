@@ -1,28 +1,37 @@
+import { Link } from 'react-router-dom';
+
+const navigation = [
+  { to: '/home', label: 'Home' },
+  { to: '/movies', label: 'Movies' },
+  { to: '/trailers', label: 'Trailers' },
+  { to: '/heroes', label: 'Heroes' },
+  { to: '/heroines', label: 'Heroines' },
+  { to: '/kollywood-history', label: 'History' },
+];
+
 export default function HomeDownside() {
   return (
-    <div className="contact-us">
-      <div className="contact-content">
-        <h4>Contact us</h4>
-        <div className="contact-info">
-          <p>Email: <a href="mailto:sahilshaik0809@gmail.com">sahilshaik0809@gmail.com</a></p>
+    <footer className="nk-footer">
+      <div className="nk-footer-inner">
+        <div className="nk-footer-top">
+          <Link to="/home" className="nk-footer-brand" aria-label="Namma Kollywood home">
+            <span className="nk-footer-mark">NK</span>
+            <span className="nk-footer-brand-copy">
+              <strong>NAMMA KOLLYWOOD</strong>
+              <small>Your world of Tamil cinema.</small>
+            </span>
+          </Link>
+          <nav className="nk-footer-nav" aria-label="Footer navigation">
+            {navigation.map(item => (
+              <Link key={item.to} to={item.to}>{item.label}</Link>
+            ))}
+          </nav>
         </div>
-        <div className="social-media">
-          <h5>Follow Me</h5>
-          <div className="social-links">
-            <a href="https://www.linkedin.com/in/sahil-shaik-78a189263/" className="social-icon linkedin">LinkedIn</a>
-            <a href="https://github.com/sahilsk24" className="social-icon github">GitHub</a>
-            <a href="https://www.instagram.com/sahil_shaik_2/" className="social-icon instagram">Instagram</a>
-          </div>
+        <div className="nk-footer-bottom">
+          <span>Discover films. Celebrate stars. Explore Kollywood.</span>
+          <span>© {new Date().getFullYear()} Namma Kollywood</span>
         </div>
       </div>
-      <div className="footer-info">
-        <div className="footer-links">
-          <a href="#">Privacy Policy</a>
-          <a href="#">Terms of Service</a>
-          <a href="#">FAQ</a>
-        </div>
-        <div className="copyright">© 2025 Sahil Shaik. All rights reserved.</div>
-      </div>
-    </div>
+    </footer>
   );
 }
