@@ -12,46 +12,51 @@ export default function Header() {
   const links = [
     ['/home', 'Home'],
     ['/movies', 'Movies'],
+    ['/trailers', 'Trailers'],
     ['/heroes', 'Heroes'],
     ['/heroines', 'Heroines'],
-    ['/kollywood-history', 'Kollywood History'],
+    ['/kollywood-history', 'History'],
   ];
 
   return (
-    <div className="header-container">
-      <div
-  className="logo"
-  onClick={() => {
-    navigate('/home');
-    closeMenu();
-  }}
-  title="Go to Home"
->
-  <span className="logo-main">Namma</span>
-  <span className="logo-sub">Kollywood</span>
-</div>
+    <header className="header-container">
+      <button className="logo" type="button" onClick={() => { navigate('/home'); closeMenu(); }} aria-label="Namma Kollywood home">
+        <span className="logo-main">Namma</span>
+        <span className="logo-sub">Kollywood</span>
+      </button>
 
-      <div
+      <button
         className={`mobile-menu-toggle ${isMenuOpen ? 'active' : ''}`}
-        onClick={() => setIsMenuOpen(v => !v)}
-        aria-label="Toggle navigation"
+        type="button"
+        onClick={() => setIsMenuOpen(value => !value)}
+        aria-label={isMenuOpen ? 'Close navigation' : 'Open navigation'}
+        aria-expanded={isMenuOpen}
+        aria-controls="primary-navigation"
       >
         <span></span><span></span><span></span>
-      </div>
+      </button>
 
-      <nav className={`nav ${isMenuOpen ? 'mobile-open' : ''}`}>
+      <nav id="primary-navigation" className={`nav ${isMenuOpen ? 'mobile-open' : ''}`} aria-label="Primary navigation">
         {links.map(([route, label]) => (
-          <h3
+          <button
             key={route}
-            className={isActive(route) || (route === '/home' && location.pathname === '/') ? 'active' : ''}
+            type="button"
+            className={isActive(route) ? 'active' : ''}
+            aria-current={isActive(route) ? 'page' : undefined}
             onClick={() => { navigate(route); closeMenu(); }}
           >
             {label}
-          </h3>
+          </button>
         ))}
       </nav>
 
-      <div className={`mobile-overlay ${isMenuOpen ? 'active' : ''}`} onClick={closeMenu}></div>
-    </div>
+      <button
+        className={`mobile-overlay ${isMenuOpen ? 'active' : ''}`}
+        type="button"
+        onClick={closeMenu}
+        aria-label="Close navigation menu"
+        tabIndex={isMenuOpen ? 0 : -1}
+      />
+    </header>
   );
 }
