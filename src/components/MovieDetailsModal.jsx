@@ -1,3 +1,5 @@
+import MoviePoster from './MoviePoster';
+
 export default function MovieDetailsModal({ movie, onClose }) {
   if (!movie) return null;
   return (
@@ -6,7 +8,7 @@ export default function MovieDetailsModal({ movie, onClose }) {
       <div className="movie-details">
         <h2>{movie.name}</h2>
         <div className="movie-detail-content">
-          <img src={`/${movie.imgUrl}`} alt={movie.name} className="detail-img" />
+          <MoviePoster movie={movie} alt={movie.name} className="detail-img" />
           <div className="detail-info">
             <p><strong>Year:</strong> {movie.year}</p>
             <p><strong>Certificate:</strong> {movie.certificate}</p>
