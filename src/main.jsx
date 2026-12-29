@@ -6,7 +6,9 @@ import Movies from './pages/Movies';
 import Heroes from './pages/Heroes';
 import Heroines from './pages/Heroines';
 import KollywoodHistory from './pages/KollywoodHistory';
+import Trailers from './pages/Trailers';
 import './styles.css';
+import './refresh.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -15,6 +17,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <Route path="/" element={<Navigate to="/home" replace />} />
         <Route path="/home" element={<Home />} />
         <Route path="/movies" element={<Movies />} />
+        <Route path="/trailers" element={<Trailers />} />
         <Route path="/heroes" element={<Heroes />} />
         <Route path="/heroines" element={<Heroines />} />
         <Route path="/kollywood-history" element={<KollywoodHistory />} />
