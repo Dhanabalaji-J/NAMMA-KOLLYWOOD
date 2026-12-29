@@ -14,10 +14,9 @@ export default function HomeDownside() {
     <footer className="nk-footer">
       <div className="nk-footer-inner">
         <div className="nk-footer-top">
-          <Link to="/home" className="nk-footer-brand" aria-label="Namma Kollywood home">
+          <Link to="/home" className="nk-footer-brand" aria-label="Home">
             <span className="nk-footer-mark">NK</span>
             <span className="nk-footer-brand-copy">
-              <strong>NAMMA KOLLYWOOD</strong>
               <small>Your world of Tamil cinema.</small>
             </span>
           </Link>
@@ -29,7 +28,7 @@ export default function HomeDownside() {
         </div>
         <div className="nk-footer-bottom">
           <span>Discover films. Celebrate stars. Explore Kollywood.</span>
-          <span>© {new Date().getFullYear()} Namma Kollywood</span>
+          <span>© {new Date().getFullYear()}</span>
         </div>
       </div>
     </footer>
