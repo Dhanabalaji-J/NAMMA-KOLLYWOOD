@@ -39,6 +39,17 @@ export default function Home() {
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [isFeatureVisible, setIsFeatureVisible] = useState(true);
   const [activeHero, setActiveHero] = useState(0);
+  const [watchlist, setWatchlist] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('nk-watchlist') || '[]');
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem('nk-watchlist', JSON.stringify(watchlist));
+  }, [watchlist]);
 
   // =====================================================
   // KOLLYWOOD HEROES
@@ -144,6 +155,37 @@ export default function Home() {
     setSearchResults(results);
   };
 
+  const toggleWatchlist = movie => {
+    setWatchlist(current =>
+      current.includes(movie.name)
+        ? current.filter(name => name !== movie.name)
+        : [...current, movie.name]
+    );
+  };
+
+  const searchByGenre = genre => {
+    setSearchQuery(genre);
+    setSearchResults(
+      searchMovies(genre).filter(
+        movie => (movie.language || '').toLowerCase() === 'tamil'
+      )
+    );
+  };
+
+  const pickSurpriseMovie = () => {
+    if (!tamilMovies.length) return;
+    const movie = tamilMovies[Math.floor(Math.random() * tamilMovies.length)];
+    setSelectedMovie(movie);
+  };
+
+  const genrePicks = [...new Set(
+    tamilMovies.flatMap(movie =>
+      Array.isArray(movie.genre)
+        ? movie.genre
+        : String(movie.genre || '').split(',')
+    ).map(genre => genre.trim()).filter(Boolean)
+  )].slice(0, 8);
+
   // =====================================================
   // RENDER
   // =====================================================
@@ -202,6 +244,35 @@ export default function Home() {
             </div>
           </div>
 
+
+          <section className="discovery-panel" aria-label="Discover Tamil cinema">
+            <div className="discovery-copy">
+              <span className="discovery-kicker">YOUR CINEMA COMPANION</span>
+              <h2>What are we watching today?</h2>
+              <p>Explore Tamil favourites, save films for later, or let us pick one for you.</p>
+              <div className="discovery-actions">
+                <button type="button" className="surprise-button" onClick={pickSurpriseMovie}>
+                  <span aria-hidden="true">✦</span> Surprise me
+                </button>
+                <button type="button" className="watchlist-jump" onClick={() => document.getElementById('my-watchlist')?.scrollIntoView({ behavior: 'smooth' })}>
+                  My watchlist <span aria-hidden="true">↓</span>
+                </button>
+              </div>
+            </div>
+            <div className="discovery-stat">
+              <strong>{tamilMovies.length.toLocaleString('en-IN')}</strong>
+              <span>Tamil films to explore</span>
+              <small>{watchlist.length} saved to your list</small>
+            </div>
+            <div className="genre-discovery">
+              <span>Explore by genre</span>
+              <div className="genre-chips">
+                {genrePicks.map(genre => (
+                  <button key={genre} type="button" onClick={() => searchByGenre(genre)}>{genre}</button>
+                ))}
+              </div>
+            </div>
+          </section>
 
           {/* =================================================
               3D HERO SHOWCASE
@@ -472,6 +543,14 @@ export default function Home() {
                     <span>
                       {movie.year} • ⭐ {movie.rating}
                     </span>
+                    <button
+                      type="button"
+                      className={`save-movie-button ${watchlist.includes(movie.name) ? 'is-saved' : ''}`}
+                      onClick={event => { event.stopPropagation(); toggleWatchlist(movie); }}
+                      aria-label={watchlist.includes(movie.name) ? `Remove ${movie.name} from watchlist` : `Save ${movie.name} to watchlist`}
+                    >
+                      {watchlist.includes(movie.name) ? '✓ Saved' : '+ Watchlist'}
+                    </button>
 
                   </div>
 
@@ -490,6 +569,39 @@ export default function Home() {
 
           </section>
 
+
+          <section className="watchlist-section" id="my-watchlist">
+            <div className="watchlist-heading">
+              <div>
+                <span className="eyebrow">KEEP YOUR NEXT WATCH CLOSE</span>
+                <h2>My watchlist <span>{watchlist.length}</span></h2>
+                <p>Save the films you want to come back to.</p>
+              </div>
+              <button type="button" onClick={() => navigate('/movies')}>Browse all movies <span aria-hidden="true">→</span></button>
+            </div>
+            {watchlist.length ? (
+              <div className="watchlist-grid">
+                {tamilMovies.filter(movie => watchlist.includes(movie.name)).map(movie => (
+                  <article className="watchlist-card" key={movie.name}>
+                    <button type="button" className="watchlist-poster" onClick={() => setSelectedMovie(movie)} aria-label={`View ${movie.name} details`}>
+                      <img src={`/${movie.imgUrl}`} alt={movie.name} />
+                    </button>
+                    <div className="watchlist-card-info">
+                      <button type="button" className="watchlist-movie-title" onClick={() => setSelectedMovie(movie)}>{movie.name}</button>
+                      <span>{movie.year} · ★ {movie.rating || '—'}</span>
+                      <button type="button" className="watchlist-remove" onClick={() => toggleWatchlist(movie)}>Remove</button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="watchlist-empty">
+                <span aria-hidden="true">☆</span>
+                <div><strong>Your watchlist is waiting</strong><p>Save a movie from Featured Picks and it will show up here.</p></div>
+                <button type="button" onClick={() => navigate('/movies')}>Find a movie</button>
+              </div>
+            )}
+          </section>
 
           {/* =================================================
               EXPLORE NAMMA KOLLYWOOD
