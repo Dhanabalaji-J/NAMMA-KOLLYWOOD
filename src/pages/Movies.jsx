@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import Header from '../components/Header';
 import HomeDownside from '../components/HomeDownside';
 import MovieDetailsModal from '../components/MovieDetailsModal';
+import MoviePoster from '../components/MoviePoster';
 import { getAllMovies } from '../services/movieService';
 
 function getGenreText(movie) {
@@ -221,10 +222,7 @@ export default function Movies() {
     onClick={() => setSelectedMovie(movie)}
   >
     <div className="movie-poster">
-      <img
-  src={`/assets/images/movies/${movie.imgUrl}`}
-  alt={movie.name}
-/>
+      <MoviePoster movie={movie} />
     </div>
 
     <div className="movie-info">
@@ -495,10 +493,7 @@ export default function Movies() {
                         }
                       >
 
-                        <img
-  src={`/assets/images/movies/${movie.imgUrl}`}
-  alt={movie.name}
-/>
+                        <MoviePoster movie={movie} />
 
 
                         <div className="movie-info">
