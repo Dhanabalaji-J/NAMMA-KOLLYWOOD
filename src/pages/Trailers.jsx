@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import Header from '../components/Header';
+import HomeDownside from '../components/HomeDownside';
 
 const initialMovies = [
   {id:1,title:'RRR',youtubeId:'NgBoMJy386M',rating:4.2,comments:['Amazing trailer!','Super hyped!','Best Indian cinema!'],genre:'Action',year:2022,duration:'3h 7m'},
@@ -73,6 +74,7 @@ export default function Trailers() {
           </div>
         )}
       </div>
+      <HomeDownside />
     </>
   );
 }
