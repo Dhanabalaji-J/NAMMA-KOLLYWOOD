@@ -2961,7 +2961,7 @@ const movies2011 = [
     runtime: 109,
     certificate: 'UA',
     description: 'A para-psychology student Joshi and a Youtuber Priya tries to escape from the ghost of Rajendran by using a Ouija board.',
-    imgUrl: 'STRIKER.jpg',
+    imgUrl: 'Striker.jpg',
   },
   {
     name: 'Siruvan Samuel',
