@@ -297,3 +297,148 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .header-container .nav.mobile-open { display: flex; }
   .header-container .mobile-overlay.active { display: block; }
 }
+
+
+/* Discovery dashboard additions */
+.discovery-panel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  max-width: 1200px;
+  margin: 34px auto 10px;
+  padding: clamp(24px, 4vw, 42px);
+  overflow: hidden;
+  border: 1px solid rgba(232,173,36,.22);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 88% 12%, rgba(232,173,36,.22), transparent 30%),
+    linear-gradient(120deg, #1c1b19 0%, #30291e 100%);
+  color: #fff;
+  box-shadow: 0 20px 45px rgba(20,17,12,.14);
+}
+.discovery-panel::after {
+  content: "NK";
+  position: absolute;
+  z-index: -1;
+  right: 20%;
+  bottom: -95px;
+  color: rgba(255,255,255,.035);
+  font-size: clamp(150px, 25vw, 300px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -20px;
+}
+.discovery-copy { min-width: 0; }
+.discovery-kicker, .watchlist-heading .eyebrow {
+  color: var(--nk-gold);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+.discovery-copy h2 {
+  max-width: 650px;
+  margin: 10px 0;
+  color: #fff;
+  font-size: clamp(27px, 4vw, 43px);
+  line-height: 1.1;
+  letter-spacing: -1.4px;
+}
+.discovery-copy p { max-width: 540px; margin: 0; color: rgba(255,255,255,.68); font-size: 14px; }
+.discovery-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 23px; }
+.discovery-actions button, .watchlist-heading > button {
+  min-height: 42px;
+  padding: 0 17px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.discovery-actions .surprise-button { background: var(--nk-gold); color: #171717; border-color: var(--nk-gold); }
+.discovery-actions .surprise-button:hover { background: #f5c64e; transform: translateY(-2px); }
+.discovery-actions .watchlist-jump { background: rgba(255,255,255,.08); color: #fff; }
+.discovery-stat {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: 18px 20px;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 17px;
+  background: rgba(255,255,255,.07);
+  backdrop-filter: blur(10px);
+}
+.discovery-stat strong { color: var(--nk-gold); font-size: 36px; line-height: 1.1; }
+.discovery-stat span { margin-top: 7px; color: #fff; font-size: 12px; font-weight: 700; }
+.discovery-stat small { margin-top: 9px; color: rgba(255,255,255,.58); font-size: 11px; }
+.genre-discovery { grid-column: 1 / -1; padding-top: 17px; border-top: 1px solid rgba(255,255,255,.12); }
+.genre-discovery > span { display: block; margin-bottom: 10px; color: rgba(255,255,255,.64); font-size: 11px; font-weight: 750; letter-spacing: .7px; }
+.genre-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.genre-chips button {
+  padding: 7px 13px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 999px;
+  background: rgba(255,255,255,.07);
+  color: rgba(255,255,255,.88);
+  font-size: 11px;
+  cursor: pointer;
+}
+.genre-chips button:hover { border-color: var(--nk-gold); background: rgba(232,173,36,.14); color: #fff; }
+.featured-card-info { position: relative; }
+.save-movie-button {
+  margin-top: 9px;
+  padding: 6px 10px;
+  border: 1px solid var(--nk-line);
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #5e430c;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.save-movie-button.is-saved { background: #27231b; color: var(--nk-gold); border-color: #27231b; }
+.watchlist-section {
+  max-width: 1200px;
+  margin: 34px auto;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid var(--nk-line);
+  border-radius: var(--nk-radius);
+  background: #fff;
+  box-shadow: var(--nk-shadow);
+  scroll-margin-top: 95px;
+}
+.watchlist-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 20px; }
+.watchlist-heading h2 { margin: 5px 0; color: var(--nk-ink); font-size: 25px; letter-spacing: -.7px; }
+.watchlist-heading h2 span { display: inline-grid; place-items: center; min-width: 25px; height: 25px; margin-left: 5px; border-radius: 50%; background: #f6edda; color: #75520b; font-size: 12px; vertical-align: middle; }
+.watchlist-heading p { margin: 0; color: var(--nk-muted); font-size: 12px; }
+.watchlist-heading > button { border-color: var(--nk-line); background: #fff; color: var(--nk-ink); white-space: nowrap; }
+.watchlist-heading > button:hover { border-color: var(--nk-gold); background: #fffaf0; }
+.watchlist-empty { display: flex; align-items: center; gap: 15px; padding: 22px; border: 1px dashed rgba(36,31,25,.18); border-radius: 14px; background: #fcfaf6; }
+.watchlist-empty > span { color: var(--nk-gold-deep); font-size: 30px; }
+.watchlist-empty strong { color: var(--nk-ink); font-size: 13px; }
+.watchlist-empty p { margin: 3px 0 0; color: var(--nk-muted); font-size: 12px; }
+.watchlist-empty button { margin-left: auto; padding: 9px 13px; border: 0; border-radius: 9px; background: var(--nk-ink); color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+.watchlist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.watchlist-card { display: flex; gap: 12px; min-width: 0; padding: 10px; border: 1px solid var(--nk-line); border-radius: 13px; background: #fff; }
+.watchlist-poster { flex: 0 0 66px; width: 66px; height: 94px; padding: 0; overflow: hidden; border: 0; border-radius: 7px; background: #eee; cursor: pointer; }
+.watchlist-poster img { width: 100%; height: 100%; object-fit: cover; }
+.watchlist-card-info { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 3px 0; }
+.watchlist-movie-title { padding: 0; border: 0; background: transparent; color: var(--nk-ink); font-size: 12px; font-weight: 800; text-align: left; cursor: pointer; }
+.watchlist-card-info > span { margin-top: 5px; color: var(--nk-muted); font-size: 10px; }
+.watchlist-remove { margin-top: auto; padding: 4px 0; border: 0; background: transparent; color: #987019; font-size: 10px; font-weight: 750; cursor: pointer; }
+@media (max-width: 700px) {
+  .discovery-panel { grid-template-columns: 1fr; gap: 18px; margin-top: 24px; padding: 23px 19px; border-radius: 18px; }
+  .discovery-stat { align-self: stretch; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; min-width: 0; padding: 13px 15px; }
+  .discovery-stat strong { grid-row: span 2; align-self: center; font-size: 29px; }
+  .discovery-stat span { align-self: end; margin-top: 0; }
+  .discovery-stat small { margin-top: 1px; }
+  .genre-discovery { grid-column: auto; }
+  .watchlist-heading { align-items: flex-start; flex-direction: column; }
+  .watchlist-empty { align-items: flex-start; flex-wrap: wrap; }
+  .watchlist-empty button { margin-left: 0; }
+  .watchlist-grid { grid-template-columns: 1fr 1fr; gap: 9px; }
+  .watchlist-card { gap: 8px; padding: 7px; }
+  .watchlist-poster { flex-basis: 52px; width: 52px; height: 76px; }
+}
