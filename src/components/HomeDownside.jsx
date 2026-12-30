@@ -15,11 +15,6 @@ export default function HomeDownside() {
       <div className="nk-footer-inner">
         <div className="nk-footer-top">
           <Link to="/home" className="nk-footer-brand" aria-label="Namma Kollywood home">
-            <span className="nk-footer-mark">NK</span>
-            <span className="nk-footer-brand-copy">
-              <strong>NAMMA KOLLYWOOD</strong>
-              <small>Your world of Tamil cinema.</small>
-            </span>
           </Link>
           <nav className="nk-footer-nav" aria-label="Footer navigation">
             {navigation.map(item => (
