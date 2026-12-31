@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Header from '../components/Header';
 import HomeDownside from '../components/HomeDownside';
+
+const TRAILER_COMMENTS_STORAGE_KEY = 'namma-kollywood-trailer-comments';
 
 const initialMovies = [
   {id:1,title:'RRR',youtubeId:'NgBoMJy386M',rating:4.2,comments:['Amazing trailer!','Super hyped!','Best Indian cinema!'],genre:'Action',year:2022,duration:'3h 7m'},
@@ -18,11 +20,48 @@ function stars(rating) {
 }
 
 export default function Trailers() {
-  const [movies, setMovies] = useState(initialMovies);
+  const [movies, setMovies] = useState(() => {
+    try {
+      const savedComments = JSON.parse(
+        localStorage.getItem(TRAILER_COMMENTS_STORAGE_KEY) || 'null'
+      );
+
+      if (!Array.isArray(savedComments)) return initialMovies;
+
+      return initialMovies.map(movie => {
+        const savedMovie = savedComments.find(item => item.id === movie.id);
+        const comments = savedMovie?.comments;
+
+        return {
+          ...movie,
+          comments: Array.isArray(comments)
+            ? comments.filter(comment => typeof comment === 'string')
+            : movie.comments
+        };
+      });
+    } catch {
+      return initialMovies;
+    }
+  });
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [newComment, setNewComment] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('rating');
+
+  useEffect(() => {
+    try {
+      const commentsToSave = movies.map(movie => ({
+        id: movie.id,
+        comments: movie.comments
+      }));
+      localStorage.setItem(
+        TRAILER_COMMENTS_STORAGE_KEY,
+        JSON.stringify(commentsToSave)
+      );
+    } catch {
+      // Keep trailer browsing available if browser storage is disabled.
+    }
+  }, [movies]);
 
   const filtered = useMemo(() => {
     return movies.filter(m => m.title.toLowerCase().includes(searchTerm.toLowerCase()) || m.genre.toLowerCase().includes(searchTerm.toLowerCase()))
@@ -69,7 +108,7 @@ export default function Trailers() {
             <div className="rating-display"><div className="stars-large">{stars(selectedMovie.rating)}</div><div className="rating-text"><span className="rating-number-large">{selectedMovie.rating}</span><span className="rating-label">out of 5 stars</span></div></div>
             <div className="comments-section"><h3> Comments ({selectedMovie.comments.length})</h3>
               <div className="add-comment-form"><textarea value={newComment} onChange={e=>setNewComment(e.target.value)} placeholder="Share your thoughts about this trailer..." className="comment-textarea" maxLength="500"></textarea><div className="comment-actions"><span className="character-count">{newComment.length}/500</span><button onClick={addComment} disabled={!newComment.trim()} className="post-button">Post Comment</button></div></div>
-              <div className="comments-list">{selectedMovie.comments.map((comment,i)=><div className="comment-item" key={`${comment}-${i}`}><div className="comment-content"><div className="comment-text">{comment}</div><button onClick={()=>deleteComment(i)} className="delete-comment" title="Delete comment"></button></div></div>)}{selectedMovie.comments.length===0&&<div className="no-comments"><p>No comments yet. Be the first to share your thoughts!</p></div>}</div>
+              <div className="comments-list">{selectedMovie.comments.map((comment,i)=><div className="comment-item" key={`${comment}-${i}`}><div className="comment-content"><div className="comment-text">{comment}</div><button type="button" onClick={()=>deleteComment(i)} className="delete-comment" title="Delete comment" aria-label={`Delete comment ${i + 1}`}></button></div></div>)}{selectedMovie.comments.length===0&&<div className="no-comments"><p>No comments yet. Be the first to share your thoughts!</p></div>}</div>
             </div>
           </div>
         )}
