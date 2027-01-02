@@ -485,3 +485,38 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     border-radius: 10px;
   }
 }
+
+/* Accessible movie details dialog and keyboard-operable movie cards */
+.overlay {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  cursor: default;
+}
+.overlay:focus-visible { outline: none; }
+.movie-details:focus { outline: none; }
+.movie-card[role="button"], .movie-card-list[role="button"] { cursor: pointer; }
+.movie-card[role="button"]:focus-visible,
+.movie-card-list[role="button"]:focus-visible {
+  outline: 3px solid var(--nk-gold, #e8ad24);
+  outline-offset: 4px;
+}
+@media (max-width: 640px) {
+  .movie-details {
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 18px;
+  }
+  .movie-detail-content { flex-direction: column; gap: 16px; }
+  .detail-img {
+    width: min(180px, 60%);
+    height: auto;
+    aspect-ratio: 2 / 3;
+    align-self: center;
+  }
+  .movie-details h2 { font-size: 21px; }
+  .close-btn { margin-top: 16px; }
+}
