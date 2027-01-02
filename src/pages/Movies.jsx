@@ -215,11 +215,22 @@ export default function Movies() {
   // MOVIE CARD
   // =====================================================
 
+  const openMovieFromKeyboard = (event, movie) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      setSelectedMovie(movie);
+    }
+  };
+
   const renderCard = movie => (
   <div
     className="movie-card"
-   key={`${movie.name}-${movie.year}`}
+    key={`${movie.name}-${movie.year}`}
+    role="button"
+    tabIndex={0}
+    aria-label={`View details for ${movie.name} (${movie.year})`}
     onClick={() => setSelectedMovie(movie)}
+    onKeyDown={event => openMovieFromKeyboard(event, movie)}
   >
     <div className="movie-poster">
       <MoviePoster movie={movie} />
@@ -487,10 +498,12 @@ export default function Movies() {
 
                       <div
                         className="movie-card-list"
-                        key={movie.name}
-                        onClick={() =>
-                          setSelectedMovie(movie)
-                        }
+                        key={`${movie.name}-${movie.year}`}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`View details for ${movie.name} (${movie.year})`}
+                        onClick={() => setSelectedMovie(movie)}
+                        onKeyDown={event => openMovieFromKeyboard(event, movie)}
                       >
 
                         <MoviePoster movie={movie} />
